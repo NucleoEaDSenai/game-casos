@@ -10,18 +10,16 @@
       --brand:#7c5cff; --brand2:#4fd1c5; --ok:#22c55e; --bad:#ef4444; --warn:#f59e0b;
     }
     *{box-sizing:border-box}
-    html,body{
-      height:100%; margin:0; background:
-      radial-gradient(1200px 520px at 10% -10%, rgba(124,92,255,.18), transparent 55%),
-      radial-gradient(900px 520px at 110% 110%, rgba(79,209,197,.16), transparent 60%),
-      linear-gradient(180deg,#0a0d1b,#0e1020 40%,#0a0d1b);
-      color:var(--text); font: 500 16px/1.5 Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial;
-    }
+   html,body{
+  height:100%; margin:0;
+  background:#000;           /* topo e fundo 100% pretos */
+  color:var(--text);
+  font:500 16px/1.5 Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+}
     .wrap{display:grid; grid-template-rows:72px 1fr 48px; height:100vh}
     header{display:flex; justify-content:space-between; align-items:center; padding:14px 16px; border-bottom:1px solid rgba(255,255,255,.06); backdrop-filter: blur(10px)}
     .brand{display:flex; gap:12px; align-items:center}
-    .logo{  width:36px;  height:36px;  border-radius:12px;  background: url("img/firjan.png") center/cover no-repeat;
-  box-shadow: 0 10px 28px rgba(124,92,255,.35);
+    .logo{  height:50px;  width:50px; /* suficiente para 129x128 */  background:#000 url("img/firjan.png") center / contain no-repeat;  box-shadow:0 10px 28px rgba(124,92,255,.35);
 }
     h1{font-size:18px; margin:0}
     .statbar{display:flex; gap:10px; align-items:center}
@@ -86,6 +84,47 @@
     /* Responsive */
     @media (max-width:980px){ main{grid-template-columns: 1fr} }
   </style>
+
+  <!-- ===== GANCHOS PARA STORYLINE (GetPlayer) ===== -->
+  <script>
+    // Tenta acessar o player do Storyline, se estiver embutido como Web Object
+    function getStorylinePlayer() {
+      try {
+        // normalmente o Storyline é o "parent"
+        if (window.parent && typeof window.parent.GetPlayer === "function") {
+          return window.parent.GetPlayer();
+        }
+        // às vezes está um nível acima (depende do empacotamento)
+        if (window.parent && window.parent.parent && typeof window.parent.parent.GetPlayer === "function") {
+          return window.parent.parent.GetPlayer();
+        }
+      } catch(e) {}
+      return null; // se rodar standalone, simplesmente não há player (tudo ok!)
+    }
+
+    // Envia dados para o Storyline
+    function reportToStoryline(score) {
+      const player = getStorylinePlayer();
+      if (!player) return; // se não estiver no Storyline, ignora silenciosamente
+
+      try {
+        player.SetVar("gameScore", Math.round(score)); // 0–100
+        player.SetVar("gameDone", true);               // dispara o trigger no SL
+      } catch (e) {
+        // falhar silenciosamente para não quebrar o jogo
+      }
+    }
+
+    // Opcional: ao iniciar, zere variáveis do Storyline (se existir)
+    function resetStorylineVars() {
+      const player = getStorylinePlayer();
+      if (!player) return;
+      try {
+        player.SetVar("gameScore", 0);
+        player.SetVar("gameDone", false);
+      } catch(e){}
+    }
+  </script>
 </head>
 <body>
   <div class="wrap">
@@ -277,7 +316,6 @@
       const modal = $('#introModal');
       const btn   = $('#beginBtn');
 
-      // Título dinâmico opcional
       const title = modal.querySelector('h3');
       if (title) {
         title.textContent = (state.idx === -1)
@@ -285,16 +323,15 @@
           : (state.idx >= EMAILS.length ? 'Fim do jogo' : 'Instruções');
       }
 
-      // Define ação e rótulo do botão conforme o estado
       if (state.idx === -1) {
         btn.textContent = 'Começar';
-        btn.onclick = beginGame;            // inicia o jogo
+        btn.onclick = beginGame;
       } else if (state.idx >= EMAILS.length) {
         btn.textContent = 'Reiniciar';
-        btn.onclick = resetAll;             // reinicia do zero
+        btn.onclick = resetAll;
       } else {
         btn.textContent = 'Continuar';
-        btn.onclick = () => modal.close();  // apenas fecha, NÃO avança
+        btn.onclick = () => modal.close();
       }
 
       modal.showModal();
@@ -304,13 +341,16 @@
     function beginGame(){
       const modal = $('#introModal');
 
-      // Se já começou, apenas fecha o modal
+      // se já começou, só fecha
       if (state.idx !== -1) { modal.close(); return; }
 
       modal.close();
       if (state.timerId) clearInterval(state.timerId);
       state.startedAt = Date.now();
       state.timerId = setInterval(() => $('#timer').textContent = fmt(Date.now() - state.startedAt), 1000);
+
+      // zera variáveis no Storyline (se existir)
+      resetStorylineVars();
 
       nextEmail();
       $('#status').textContent = 'Lendo: ' + EMAILS[0].subject;
@@ -384,7 +424,7 @@
     }
 
     function endGame(){
-      renderInbox(); // garante ✓ em todos os itens
+      renderInbox();
       $('#subj').textContent = 'Fim do Simulador';
       $('#meta').textContent = 'Resumo do desempenho';
 
@@ -395,6 +435,9 @@
           <td>${id}</td><td>${r.selected}</td><td>${r.correct}</td>
           <td>${r.isRight ? '✔️' : '❌'}</td><td>${Math.round(r.timeSpent/1000)}s</td>
         </tr>`).join('');
+
+      // >>>>>>>>> REPORTA PARA O STORYLINE (SE EXISTIR) <<<<<<<<<
+      reportToStoryline(pct);
 
       $('#body').innerHTML = `
         <p>Parabéns! Você concluiu as 4 etapas.</p>
@@ -433,13 +476,13 @@
       $('#meta').textContent = '';
       renderInbox(); renderProgress();
 
+      // reabre ajuda
       openHelp();
     }
 
     // ======== Eventos ========
     $('#helpBtn').addEventListener('click', openHelp);
     $('#resetBtn').addEventListener('click', resetAll);
-    // NÃO adicionamos listener fixo no beginBtn; ele é definido dinamicamente pelo openHelp()
     $('#sendBtn').addEventListener('click', sendAnswer);
     $('#nextBtn').addEventListener('click', nextEmail);
 
