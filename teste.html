@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Caixa de Entrada · Simulador</title>
+  <style>
+    :root{
+      --bg:#0e1020; --panel:#141833; --panel2:#0b0e1f; --text:#f5f7ff; --muted:#a7b0c9;
+      --brand:#7c5cff; --brand2:#4fd1c5; --ok:#22c55e; --bad:#ef4444; --warn:#f59e0b;
+    }
+    *{box-sizing:border-box}
+    html,body{
+      height:100%; margin:0; background:
+      radial-gradient(1200px 520px at 10% -10%, rgba(124,92,255,.18), transparent 55%),
+      radial-gradient(900px 520px at 110% 110%, rgba(79,209,197,.16), transparent 60%),
+      linear-gradient(180deg,#0a0d1b,#0e1020 40%,#0a0d1b);
+      color:var(--text); font: 500 16px/1.5 Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+    }
+    .wrap{display:grid; grid-template-rows:72px 1fr 48px; height:100vh}
+    header{display:flex; justify-content:space-between; align-items:center; padding:14px 16px; border-bottom:1px solid rgba(255,255,255,.06); backdrop-filter: blur(10px)}
+    .brand{display:flex; gap:12px; align-items:center}
+    .logo{  width:36px;  height:36px;  border-radius:12px;  background: url("img/firjan.png") center/cover no-repeat;
+  box-shadow: 0 10px 28px rgba(124,92,255,.35);
+}
+    h1{font-size:18px; margin:0}
+    .statbar{display:flex; gap:10px; align-items:center}
+    .chip{border:1px solid rgba(255,255,255,.12); border-radius:999px; padding:6px 10px; font-size:12px; background:rgba(255,255,255,.06)}
+
+    main{display:grid; grid-template-columns: 300px 1fr; gap:14px; padding:14px; min-height:0}
+    .col{background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:16px; overflow:hidden; display:flex; flex-direction:column; min-height:0}
+    .col h2{margin:0; padding:12px 14px; font-size:14px; letter-spacing:.3px; text-transform:uppercase; color:var(--muted); border-bottom:1px solid rgba(255,255,255,.08); background:linear-gradient(180deg, rgba(255,255,255,.04), transparent)}
+
+    /* Inbox */
+    .inbox{overflow:auto}
+    .mail{display:grid; grid-template-columns: 1fr auto; gap:8px; padding:12px 14px; border-bottom:1px dashed rgba(255,255,255,.06)}
+    .mail .from{font-weight:600}
+    .mail .subject{color:#e7ebff}
+    .mail .meta{font-size:12px; color:var(--muted)}
+    .mail.new{animation: pop .4s ease}
+    .mail.active{background:rgba(124,92,255,.18)}
+    @keyframes pop{from{transform:scale(.98);opacity:.4} to{transform:scale(1);opacity:1}}
+
+    /* Reader */
+    .reader{overflow:auto}
+    .email-head{padding:16px; border-bottom:1px solid rgba(255,255,255,.08)}
+    .subject{font-size:20px; margin:0 0 6px}
+    .email-body{padding:16px; color:#dfe6ff}
+    .email-body p{margin:0 0 10px}
+
+    .question{margin:12px 16px; padding:12px; border-radius:12px; background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.08)}
+    .question h3{margin:0 0 10px; font-size:16px}
+    .opts{display:grid; gap:8px}
+    .opt{background:var(--panel2); border:1px solid rgba(255,255,255,.08); border-radius:10px; padding:10px; display:flex; gap:10px; align-items:center; cursor:pointer}
+    .opt input{accent-color: var(--brand)}
+    .opt.correct{outline:2px solid rgba(34,197,94,.7)}
+    .opt.wrong{outline:2px solid rgba(239,68,68,.7)}
+
+    .controls{display:flex; gap:10px; align-items:center; padding:0 16px 16px}
+    .btn{padding:10px 12px; border-radius:12px; border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.08); color:var(--text); cursor:pointer}
+    .btn.primary{background: linear-gradient(180deg, #7c5cff, #6845ff); border:none; box-shadow: 0 10px 26px rgba(124,92,255,.35)}
+    .btn.ghost{background: transparent}
+    .btn:disabled{opacity:.5; cursor:not-allowed}
+
+    /* Footer */
+    footer{display:flex; justify-content:space-between; align-items:center; padding:10px 14px; border-top:1px solid rgba(255,255,255,.08)}
+
+    /* Progress */
+    .progress{display:flex; gap:6px; align-items:center}
+    .dot{width:10px; height:10px; border-radius:999px; background:#2a2f52; border:1px solid rgba(255,255,255,.12)}
+    .dot.done{background:linear-gradient(180deg,#27cf6a,#19b25a)}
+    .dot.active{background:linear-gradient(180deg,#7c5cff,#6845ff)}
+
+    .feedback{margin:0 16px 12px; padding:10px; border-radius:10px; font-size:14px; display:none}
+    .feedback.ok{background:#0d2b1a; border:1px solid rgba(34,197,94,.5); color:#baf7d0}
+    .feedback.bad{background:#321214; border:1px solid rgba(239,68,68,.5); color:#fecaca}
+
+    /* Modal intro */
+    dialog{border:none; border-radius:16px; padding:0; color:#0b0e1a; max-width:860px; width:95vw}
+    dialog::backdrop{background:rgba(0,0,0,.6)}
+    .modal{padding:18px}
+    .modal h3{margin:0 0 8px}
+    .modal .sub{color:#475569; font-size:14px; margin-bottom:10px}
+    .modal .card{background:#f7f8fc; border:1px solid #e7e9f5; border-radius:12px; padding:12px}
+
+    /* Responsive */
+    @media (max-width:980px){ main{grid-template-columns: 1fr} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo"></div>
+        <div>
+          <h1>Email · Caixa de Entrada</h1>
+          <div class="chip">Analista de Mercado</div>
+        </div>
+      </div>
+      <div class="statbar">
+        <div class="chip" id="timer">00:00</div>
+        <div class="chip">Acertos: <b id="hits">0</b>/4</div>
+        <button class="btn" id="helpBtn">Instruções</button>
+        <button class="btn" id="resetBtn">Reiniciar</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="col">
+        <h2>📥 Caixa de Entrada</h2>
+        <div class="inbox" id="inbox"></div>
+      </section>
+
+      <section class="col reader" id="reader">
+        <h2>Email</h2>
+        <div class="email-head">
+          <div class="subject" id="subj">Clique em Começar para iniciar</div>
+          <div class="meta" id="meta" style="color:var(--muted)"></div>
+        </div>
+        <div class="email-body" id="body">
+          <p>Clique em <b>Começar</b> para receber o 1º caso. São 4 e-mails com múltipla escolha (apenas 1 correta cada).</p>
+        </div>
+        <div class="question" id="question" style="display:none">
+          <h3 id="qtitle">Pergunta</h3>
+          <div class="opts" id="opts"></div>
+        </div>
+        <div class="feedback ok" id="fbOk">Resposta correta! ✔️</div>
+        <div class="feedback bad" id="fbBad">Resposta incorreta. A alternativa correta foi destacada.</div>
+        <div class="controls">
+          <div class="progress" id="progress"></div>
+          <div style="flex:1"></div>
+          <button class="btn" id="nextBtn" disabled>Próximo e-mail</button>
+          <button class="btn primary" id="sendBtn" disabled>Enviar resposta</button>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="chip">Dica: leia atentamente palavras-chave (prazo mínimo, elegibilidade, uso do TCTF).</div>
+      <div class="chip" id="status">Esperando início…</div>
+    </footer>
+  </div>
+
+  <!-- Modal de instruções (contextual) -->
+  <dialog id="introModal">
+    <div class="modal">
+      <h3>Bem-vindo(a)!</h3>
+      <div class="sub">Jogo de Análise de Mercado</div>
+      <div class="card">
+        <p>Você é Analista de Mercado da Federação das Indústrias, responsável por analisar demandas de empresas e responder sobre os recursos de TCTF e Bolsa de estudos. Seu objetivo é garantir conformidade, eficiência e aproveitamento máximo dos recursos.</p>
+        <p><b>Instruções:</b></p>
+        <ul>
+          <li>Você receberá casos na sua caixa de entrada, um de cada vez.</li>
+          <li>Cada caso tem 4 alternativas e apenas 1 está correta.</li>
+          <li>Depois de enviar a resposta, chegará o próximo caso.</li>
+          <li>Ao final, você verá seu placar de respostas corretas.</li>
+        </ul>
+        <p>Boa sorte! 🎯</p>
+      </div>
+      <div style="margin-top:12px; display:flex; gap:8px; justify-content:flex-end">
+        <button class="btn primary" id="beginBtn">Começar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    // ======== Casos ========
+    const EMAILS = [
+      {
+        id:'E-101', from:'FerroMax',
+        subject:'Uso do TCTF: PPRA, evento esportivo e check-ups',
+        body:`Olá, somos da FerroMax, com TCTF ativo, e desejamos usar os recursos da seguinte forma:\n1) Implantar um Programa de Prevenção de Riscos Ambientais (PPRA) para seus colaboradores.\n2) Patrocinar um evento esportivo aberto à comunidade.\n3) Custear check-ups médicos anuais para os empregados.\n\nÉ possível?`,
+        question:'Como você deve orientá-los?',
+        options:[
+          {k:'A', txt:'Somente 1 é permitido.'},
+          {k:'B', txt:'1 e 3 são permitidos.'},
+          {k:'C', txt:'Todos são permitidos.'},
+          {k:'D', txt:'Nenhum é permitido com TCTF.'},
+        ],
+        correct:'B'
+      },
+      {
+        id:'E-202', from:'Metalúrgica Sul',
+        subject:'Prazo para solicitar curso internacional (40 dias)',
+        body:`Boa tarde, somos a Metalúrgica Sul e queremos enviar um engenheiro para um curso internacional de inovação industrial. O curso começa em 40 dias.\nAinda dá tempo de solicitar via OS 01/2017?`,
+        question:'Qual sua recomendação?',
+        options:[
+          {k:'A', txt:'Enviar imediatamente com justificativa de urgência, pois 40 dias é aceitável.'},
+          {k:'B', txt:'Informar que o prazo mínimo é de 60 dias e que, neste caso, não será possível a solicitação e deve ser planejado para outra oportunidade.'},
+          {k:'C', txt:'Recomendar que realizem o pagamento e solicitem reembolso posterior.'},
+          {k:'D', txt:'Solicitar apenas o preenchimento do formulário online, sem outros documentos.'},
+        ],
+        correct:'B'
+      },
+      {
+        id:'E-303', from:'TecnoBrita',
+        subject:'Elegibilidade para especialização em robótica (300 empregados)',
+        body:`Olá, aqui na TecnoBrita, temos 300 empregados e desejamos participar da OS 01/2017 para financiar um programa de especialização em robótica industrial.\nRecolhemos contribuições obrigatórias, mas não pagamos contribuição adicional ao SENAI. É possível solicitar?`,
+        question:'Como você deve orientá-los?',
+        options:[
+          {k:'A', txt:'Podem solicitar normalmente, já que pagam contribuições básicas.'},
+          {k:'B', txt:'Podem solicitar, mas apenas para cursos nacionais.'},
+          {k:'C', txt:'Podem solicitar, desde que custeiem parte do curso por conta própria.'},
+          {k:'D', txt:'Não são elegíveis, pois a OS 01/2017 é exclusiva para empresas com acima de 500 empregados que recolhem contribuição adicional ao SENAI.'},
+        ],
+        correct:'D'
+      },
+      {
+        id:'E-404', from:'InovaTech',
+        subject:'Como comprovar corretamente o uso dos recursos',
+        body:`Olá prezado, somos da empresa InovaTech e solicitamos uma orientação sobre como comprovar o uso do TCTF e da OS 01/2017 de forma correta.\nO que devemos fazer?`,
+        question:'Qual a orientação adequada?',
+        options:[
+          {k:'A', txt:'Somente enviar um relatório simples informando o valor gasto.'},
+          {k:'B', txt:'Apresentar relatórios técnico e financeiro, com comprovantes das despesas e dentro dos prazos estipulados.'},
+          {k:'C', txt:'Guardar internamente os comprovantes e não enviar nada ao SESI/SENAI.'},
+          {k:'D', txt:'Enviar apenas extratos bancários da conta da empresa.'},
+        ],
+        correct:'B'
+      },
+    ];
+
+    // ======== Estado ========
+    let state = {
+      idx: -1,                // índice do e-mail atual (-1 = não começou)
+      startedAt: 0,
+      timerId: null,
+      hits: 0,
+      answers: {}             // id -> { selected, correct, isRight, timeSpent }
+    };
+
+    // ======== Helpers ========
+    const $  = (s) => document.querySelector(s);
+    const $$ = (s) => Array.from(document.querySelectorAll(s));
+    const fmt = (ms) => {
+      const s=Math.floor(ms/1000);
+      const m=String(Math.floor(s/60)).padStart(2,'0');
+      const ss=String(s%60).padStart(2,'0');
+      return m+":"+ss;
+    };
+
+    // ======== UI ========
+    function renderInbox(){
+      const box = $('#inbox'); box.innerHTML = '';
+      EMAILS.forEach((e, i) => {
+        if (i <= state.idx) {
+          const div = document.createElement('div');
+          div.className = 'mail' + (i===state.idx ? ' active' : '');
+          div.id = 'mail_'+i;
+          div.innerHTML = `
+            <div>
+              <div class="from">${e.from}</div>
+              <div class="subject">${e.subject}</div>
+              <div class="meta">${e.stage || ''}</div>
+            </div>
+            <div>${i < state.idx ? '✔️' : ''}</div>
+          `;
+          box.appendChild(div);
+        }
+      });
+    }
+
+    function renderProgress(){
+      const dots = EMAILS.map((_, i) =>
+        `<div class="dot ${i < state.idx ? 'done' : ''} ${i === state.idx ? 'active' : ''}"></div>`
+      ).join('');
+      $('#progress').innerHTML = dots;
+    }
+
+    function markNew(i){
+      const el = $('#mail_'+i);
+      if(el){ el.classList.add('new'); setTimeout(()=> el.classList.remove('new'), 600); }
+    }
+
+    // ======== Pop-up contextual ========
+    function openHelp() {
+      const modal = $('#introModal');
+      const btn   = $('#beginBtn');
+
+      // Título dinâmico opcional
+      const title = modal.querySelector('h3');
+      if (title) {
+        title.textContent = (state.idx === -1)
+          ? 'Bem-vindo(a)!'
+          : (state.idx >= EMAILS.length ? 'Fim do jogo' : 'Instruções');
+      }
+
+      // Define ação e rótulo do botão conforme o estado
+      if (state.idx === -1) {
+        btn.textContent = 'Começar';
+        btn.onclick = beginGame;            // inicia o jogo
+      } else if (state.idx >= EMAILS.length) {
+        btn.textContent = 'Reiniciar';
+        btn.onclick = resetAll;             // reinicia do zero
+      } else {
+        btn.textContent = 'Continuar';
+        btn.onclick = () => modal.close();  // apenas fecha, NÃO avança
+      }
+
+      modal.showModal();
+    }
+
+    // ======== Fluxo ========
+    function beginGame(){
+      const modal = $('#introModal');
+
+      // Se já começou, apenas fecha o modal
+      if (state.idx !== -1) { modal.close(); return; }
+
+      modal.close();
+      if (state.timerId) clearInterval(state.timerId);
+      state.startedAt = Date.now();
+      state.timerId = setInterval(() => $('#timer').textContent = fmt(Date.now() - state.startedAt), 1000);
+
+      nextEmail();
+      $('#status').textContent = 'Lendo: ' + EMAILS[0].subject;
+    }
+
+    function nextEmail(){
+      state.idx++;
+      if (state.idx >= EMAILS.length) {
+        endGame();
+        return;
+      }
+      const e = EMAILS[state.idx];
+      markNew(state.idx);
+      renderInbox(); renderProgress();
+
+      $('#subj').textContent = e.subject;
+      $('#meta').textContent = `${e.from} · ${e.stage || ''}`;
+      $('#body').innerHTML = `<p style="white-space:pre-line">${e.body}</p>`;
+
+      $('#fbOk').style.display='none';
+      $('#fbBad').style.display='none';
+      $('#question').style.display='block';
+      $('#qtitle').textContent = e.question;
+
+      const opts = $('#opts'); opts.innerHTML = '';
+      e.options.forEach(op => {
+        const id = `opt_${e.id}_${op.k}`;
+        const row = document.createElement('label');
+        row.className = 'opt';
+        row.innerHTML = `<input type="radio" name="${e.id}" id="${id}" value="${op.k}"> <b>${op.k})</b> <span>${op.txt}</span>`;
+        opts.appendChild(row);
+      });
+
+      $('#sendBtn').disabled = true;
+      $('#nextBtn').disabled = true;
+      $$('#opts input').forEach(i => i.addEventListener('change', () => $('#sendBtn').disabled = false));
+
+      $('#status').textContent = `Lendo: ${e.subject}`;
+    }
+
+    function sendAnswer(){
+      const e = EMAILS[state.idx];
+      const selected = ($$('#opts input').find(i => i.checked) || {}).value || null;
+      if (!selected) return;
+
+      const isRight = selected === e.correct;
+      if (isRight) state.hits++;
+      $('#hits').textContent = state.hits;
+
+      state.answers[e.id] = {
+        selected,
+        correct: e.correct,
+        isRight,
+        timeSpent: Date.now() - state.startedAt
+      };
+
+      $$('#opts .opt').forEach(row => {
+        const k = row.querySelector('input').value;
+        row.classList.toggle('correct', k === e.correct);
+        if (k === selected && !isRight) row.classList.add('wrong');
+        row.querySelector('input').disabled = true;
+      });
+      $('#fbOk').style.display = isRight ? 'block' : 'none';
+      $('#fbBad').style.display = isRight ? 'none'  : 'block';
+
+      $('#sendBtn').disabled = true;
+      $('#nextBtn').disabled = false;
+      $('#status').textContent = isRight
+        ? 'Resposta correta. Clique em Próximo e-mail.'
+        : 'Resposta registrada. Confira a alternativa correta em destaque e avance.';
+    }
+
+    function endGame(){
+      renderInbox(); // garante ✓ em todos os itens
+      $('#subj').textContent = 'Fim do Simulador';
+      $('#meta').textContent = 'Resumo do desempenho';
+
+      const total = EMAILS.length;
+      const pct = Math.round((state.hits / total) * 100);
+      const rows = Object.entries(state.answers).map(([id, r]) =>
+        `<tr>
+          <td>${id}</td><td>${r.selected}</td><td>${r.correct}</td>
+          <td>${r.isRight ? '✔️' : '❌'}</td><td>${Math.round(r.timeSpent/1000)}s</td>
+        </tr>`).join('');
+
+      $('#body').innerHTML = `
+        <p>Parabéns! Você concluiu as 4 etapas.</p>
+        <p><b>Acertos:</b> ${state.hits}/${total} · <b>Nota:</b> ${pct}%</p>
+        <div style="overflow:auto">
+          <table style="width:100%; border-collapse:collapse">
+            <thead>
+              <tr>
+                <th style="text-align:left; padding:6px; border-bottom:1px solid rgba(255,255,255,.2)">E-mail</th>
+                <th style="text-align:left; padding:6px; border-bottom:1px solid rgba(255,255,255,.2)">Escolha</th>
+                <th style="text-align:left; padding:6px; border-bottom:1px solid rgba(255,255,255,.2)">Correta</th>
+                <th style="text-align:left; padding:6px; border-bottom:1px solid rgba(255,255,255,.2)">Status</th>
+                <th style="text-align:left; padding:6px; border-bottom:1px solid rgba(255,255,255,.2)">Tempo</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>`;
+      $('#question').style.display='none';
+      $('#sendBtn').disabled = true;
+      $('#nextBtn').disabled = true;
+      $('#status').textContent = 'Finalizado. Você pode reiniciar.';
+    }
+
+    function resetAll(){
+      if (state.timerId) clearInterval(state.timerId);
+      state = { idx: -1, startedAt: 0, timerId: null, hits: 0, answers: {} };
+
+      $('#hits').textContent = 0;
+      $('#timer').textContent = '00:00';
+      $('#status').textContent = 'Esperando início…';
+      $('#fbOk').style.display='none';
+      $('#fbBad').style.display='none';
+      $('#body').innerHTML = '<p>Clique em <b>Começar</b> para receber o 1º caso. São 4 e-mails com múltipla escolha (apenas 1 correta cada).</p>';
+      $('#subj').textContent = 'Clique em Começar para iniciar';
+      $('#meta').textContent = '';
+      renderInbox(); renderProgress();
+
+      openHelp();
+    }
+
+    // ======== Eventos ========
+    $('#helpBtn').addEventListener('click', openHelp);
+    $('#resetBtn').addEventListener('click', resetAll);
+    // NÃO adicionamos listener fixo no beginBtn; ele é definido dinamicamente pelo openHelp()
+    $('#sendBtn').addEventListener('click', sendAnswer);
+    $('#nextBtn').addEventListener('click', nextEmail);
+
+    // ======== Boot ========
+    (function start(){
+      renderInbox();
+      renderProgress();
+      openHelp(); // abre já contextualizado (Começar)
+    })();
+  </script>
+</body>
+</html>
